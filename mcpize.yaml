@@ -1,5 +1,5 @@
 version: 1
-name: whatsapp-mcp
+name: social-inbox-mcp
 description: Let your AI read WhatsApp Business chats, draft replies and, if you allow it, send them.
 runtime: container
 build:

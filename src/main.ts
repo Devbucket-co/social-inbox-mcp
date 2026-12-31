@@ -28,6 +28,6 @@ const app = createApp({
 })
 
 const server = serve({ fetch: app.fetch, port: config.PORT }, info =>
-  console.log(`whatsapp-mcp listening on ${info.port}`)
+  console.log(`social-inbox-mcp listening on ${info.port}`)
 )
 process.on("SIGTERM", () => server.close(() => process.exit(0)))

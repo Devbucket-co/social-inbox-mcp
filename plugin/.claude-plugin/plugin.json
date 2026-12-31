@@ -1,13 +1,13 @@
 {
-  "name": "business-inbox-for-whatsapp",
+  "name": "social-inbox",
   "version": "0.1.0",
   "description": "Read customer chats and draft replies from your own WhatsApp Business number. Not affiliated with Meta or WhatsApp.",
   "author": { "name": "Devbucket" },
-  "repository": "https://github.com/Devbucket-co/whatsapp-mcp",
+  "repository": "https://github.com/Devbucket-co/social-inbox-mcp",
   "mcpServers": {
-    "whatsapp": {
+    "social-inbox": {
       "type": "http",
-      "url": "https://whatsapp-mcp.anikrouthwebdev.workers.dev/mcp"
+      "url": "https://social-inbox-mcp.anikrouthwebdev.workers.dev/mcp"
     }
   }
 }

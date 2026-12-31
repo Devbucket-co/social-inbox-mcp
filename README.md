@@ -1,4 +1,4 @@
-# whatsapp-mcp
+# social-inbox-mcp
 
 A hosted MCP server for WhatsApp. Anyone adds one URL to their AI app, signs in with the values from their own Meta
 app, and their AI can read chats, draft replies and, if they allow it, send them. It uses Meta's official Cloud API.
@@ -6,7 +6,7 @@ app, and their AI can read chats, draft replies and, if they allow it, send them
 ## Connect
 
 1. In the AI app, add `<PUBLIC_URL>/mcp`. In Claude Code:
-   `claude mcp add --transport http whatsapp <PUBLIC_URL>/mcp`, then `/mcp` to sign in.
+   `claude mcp add --transport http social-inbox <PUBLIC_URL>/mcp`, then `/mcp` to sign in.
 2. The browser opens the connect page. Enter the phone number ID, account ID, access token and app secret.
 3. Paste the callback URL and verify token it shows into the Meta app, and subscribe to `messages`.
 
@@ -46,7 +46,7 @@ Connection attempts are limited per address, see `ratelimits` in `wrangler.jsonc
 
 ## Deploy
 
-1. `npx wrangler d1 migrations apply whatsapp-mcp --remote`
+1. `npx wrangler d1 migrations apply social-inbox-mcp --remote`
 2. `npm run deploy`
 3. Once: `npx wrangler secret put` for `LOCAL_ENCRYPTION_KEY` (`openssl rand -hex 32`; losing it means every user must
    reconnect).

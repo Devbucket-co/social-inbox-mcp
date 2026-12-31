@@ -32,7 +32,7 @@ const NO_CONNECTION: Connection = {
 
 export function buildServer(deps: Deps, connection: Connection, canSend: boolean) {
   const server = new McpServer(
-    { name: "whatsapp", version: "0.1.0" },
+    { name: "social-inbox", version: "0.1.0" },
     { instructions: INSTRUCTIONS }
   )
   registerReadTools(server, deps, connection)
