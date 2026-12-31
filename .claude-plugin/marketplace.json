@@ -1,0 +1,12 @@
+{
+  "name": "business-inbox",
+  "description": "Connect your own WhatsApp Business number to Claude. Not affiliated with Meta or WhatsApp.",
+  "owner": { "name": "Devbucket" },
+  "plugins": [
+    {
+      "name": "business-inbox-for-whatsapp",
+      "source": "./plugin",
+      "description": "Read customer chats and draft replies from your own WhatsApp Business number."
+    }
+  ]
+}
