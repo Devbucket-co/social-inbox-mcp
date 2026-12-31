@@ -14,11 +14,19 @@ export const windowClosed = () =>
     "The customer last wrote more than 24 hours ago. Only an approved template can be sent."
   )
 
+const noTemplates = (app: string) =>
+  new AppError(422, "no_templates", `Templates are for WhatsApp only. Write plain text for ${app}.`)
+
 export const staleDraft = () =>
   new AppError(409, "draft_changed", "This draft was changed or already handled. Reload it.")
 
-export function requireOpenWindow(draft: Pick<Draft, "kind">, contact: Contact, now: number) {
-  if (draft.kind === "text" && !isWindowOpen(contact, now)) throw windowClosed()
+export function requireOpenWindow(
+  deps: Deps,
+  connection: Connection,
+  draft: Pick<Draft, "kind">,
+  contact: Contact
+) {
+  if (draft.kind === "text" && !isWindowOpen(deps, connection, contact)) throw windowClosed()
 }
 
 export const visibleStatus = (draft: Draft, now: number) =>
@@ -32,9 +40,11 @@ export async function createDraft(deps: Deps, connection: Connection, input: New
   const { store, now } = deps
   if (Boolean(input.text?.trim()) === Boolean(input.template))
     throw new AppError(422, "draft_content", "Give either text or a template, not both.")
+  if (input.template && connection.channel !== "whatsapp")
+    throw noTemplates(deps.channels[connection.channel].label)
   const contact = await requireContact(deps, connection.id, input.contactId)
   const kind = input.template ? "template" : "text"
-  requireOpenWindow({ kind }, contact, now())
+  requireOpenWindow(deps, connection, { kind }, contact)
   const draft: Draft = {
     connectionId: connection.id,
     id: randomUUID(),

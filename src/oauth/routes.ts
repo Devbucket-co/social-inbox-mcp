@@ -70,8 +70,8 @@ export function oauthRoutes(deps: Deps) {
       if (field("grant_type") === "refresh_token") {
         const refresh = await redeem(deps, "refresh", field("refresh_token"))
         if (refresh?.clientId !== field("client_id")) return fail(c, "invalid_grant")
-        const connection = await deps.store.getConnection(refresh.connectionId ?? "")
-        return connection ? c.json(await issueTokens(deps, refresh)) : fail(c, "invalid_grant")
+        const links = await deps.store.listLinks(refresh.inboxId ?? "")
+        return links.length ? c.json(await issueTokens(deps, refresh)) : fail(c, "invalid_grant")
       }
       return fail(c, "unsupported_grant_type")
     })

@@ -2,7 +2,7 @@ import { Hono } from "hono"
 import { ZodError } from "zod"
 import { adminRoutes } from "#app/admin/routes"
 import { mcpRoutes } from "#app/mcp/routes"
-import { MetaUncertain } from "#app/meta/client"
+import { ChannelUncertain } from "#app/channels/errors"
 import { oauthRoutes } from "#app/oauth/routes"
 import type { Deps } from "#app/shared/deps"
 import { AppError } from "#app/shared/errors"
@@ -25,8 +25,11 @@ export function createApp(deps: Deps) {
       return c.json({ error: { code: error.code, message: error.message } }, error.status)
     if (error instanceof ZodError || error instanceof SyntaxError)
       return c.json({ error: { code: "invalid_input", message: "Check the fields." } }, 400)
-    if (error instanceof MetaUncertain)
-      return c.json({ error: { code: "meta_unavailable", message: "Couldn't reach Meta." } }, 502)
+    if (error instanceof ChannelUncertain)
+      return c.json(
+        { error: { code: "app_unavailable", message: "Couldn't reach the chat app." } },
+        502
+      )
     console.error(`[http] ${c.req.method} failed: ${error.name}`)
     return c.json({ error: { code: "internal", message: "Something went wrong." } }, 500)
   })

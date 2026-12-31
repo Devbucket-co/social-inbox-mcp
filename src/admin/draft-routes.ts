@@ -6,7 +6,7 @@ import { closeDraft, editDraft } from "#app/drafts/drafts"
 import { draftView } from "#app/drafts/view"
 import { conversationView, messageView } from "#app/inbox/inbox"
 import type { Deps } from "#app/shared/deps"
-import type { Draft } from "#app/shared/types"
+import type { Connection, Draft } from "#app/shared/types"
 
 const version = z.number().int().min(1)
 const userId = z.string().min(1)
@@ -18,12 +18,12 @@ export function draftRoutes(deps: Deps) {
   const connectionOf = (c: Context) =>
     requirePodConnection(deps, c.req.param("podId") ?? "", c.req.param("id") ?? "")
 
-  async function withChat(draft: Draft) {
+  async function withChat(connection: Connection, draft: Draft) {
     const contact = await deps.store.getContact(draft.connectionId, draft.contactId)
     const page = await deps.store.listMessages(draft.connectionId, draft.contactId, 5)
     return {
       ...draftView(draft, deps.now()),
-      conversation: contact ? conversationView(contact, deps.now()) : null,
+      conversation: contact ? conversationView(deps, connection, contact) : null,
       recent_messages: page.items.map(messageView).reverse(),
     }
   }
@@ -36,7 +36,7 @@ export function draftRoutes(deps: Deps) {
         deps.store.listDrafts(connection.id, false, 20),
       ])
       return c.json({
-        waiting: await Promise.all(open.map(withChat)),
+        waiting: await Promise.all(open.map(draft => withChat(connection, draft))),
         handled: done.map(draft => draftView(draft, deps.now())),
       })
     })

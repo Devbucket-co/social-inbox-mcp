@@ -59,7 +59,7 @@ describe.each(STORES)("webhook on %s", (_, open) => {
     expect(contacts).toHaveLength(1)
     expect(contacts[0]).toMatchObject({
       phone: "15550001111",
-      waUserId: user,
+      userId: user,
       lastPreview: "three",
     })
   })
@@ -88,5 +88,18 @@ describe.each(STORES)("webhook on %s", (_, open) => {
     })
     await h.post(c.id, inbound("w2", "two", NOW, { from_user_id: after }))
     expect(await opened.store.listContacts(c.id, 10)).toHaveLength(1)
+  })
+
+  it("follows Meta's user ID update and drops the old phone number", async () => {
+    const c = await h.connect("pod-a")
+    const [before, after] = ["US.33333333", "US.44444444"]
+    const from = { from: "15550001111", from_user_id: before }
+    await h.post(c.id, inbound("w1", "one", NOW - 2000, from))
+    const update = { user_id_update: [{ user_id: { previous: before, current: after } }] }
+    expect((await h.post(c.id, update, undefined, "user_id_update")).status).toBe(200)
+    await h.post(c.id, inbound("w2", "two", NOW, { from_user_id: after }))
+    const contacts = await opened.store.listContacts(c.id, 10)
+    expect(contacts).toHaveLength(1)
+    expect(contacts[0]).toMatchObject({ userId: after, phone: "", lastPreview: "two" })
   })
 })

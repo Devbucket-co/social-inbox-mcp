@@ -1,35 +1,43 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { connectionView } from "#app/connections/connections"
-import { conversationView, listConversations, messageView, requireContact } from "#app/inbox/inbox"
+import type { Link } from "#app/connections/links"
+import {
+  conversationView,
+  findConversation,
+  listConversations,
+  messageView,
+} from "#app/inbox/inbox"
 import { toolResult, untrusted } from "#app/mcp/result"
 import type { Deps } from "#app/shared/deps"
-import type { Connection } from "#app/shared/types"
+import { CHANNELS } from "#app/shared/types"
 
 const readOnly = { readOnlyHint: true }
 
-export function registerReadTools(server: McpServer, deps: Deps, connection: Connection) {
+export function registerReadTools(server: McpServer, deps: Deps, links: Link[]) {
   server.registerTool(
     "list_conversations",
     {
       description:
-        "List recent WhatsApp chats, unanswered first. can_reply_freely says whether a plain text reply is still allowed.",
+        "List recent customer chats from every connected app, unanswered first. can_reply_freely says whether a plain text reply is still allowed.",
       inputSchema: {
+        app: z.enum(CHANNELS).optional().describe("Only chats from this app."),
         only_unanswered: z.boolean().default(false),
         limit: z.number().int().min(1).max(50).default(20),
       },
       annotations: readOnly,
     },
-    ({ only_unanswered, limit }) =>
-      toolResult(async () =>
-        untrusted(await listConversations(deps, connection.id, limit, only_unanswered))
-      )
+    ({ app, only_unanswered, limit }) =>
+      toolResult(async () => {
+        const wanted = links.filter(({ connection }) => !app || connection.channel === app)
+        const filter = { limit, onlyUnanswered: only_unanswered }
+        return untrusted(await listConversations(deps, wanted, filter))
+      })
   )
 
   server.registerTool(
     "get_messages",
     {
-      description: "Read one WhatsApp chat, newest message first. Pass next_cursor for older ones.",
+      description: "Read one chat, newest message first. Pass next_cursor for older ones.",
       inputSchema: {
         conversation_id: z.string(),
         limit: z.number().int().min(1).max(100).default(30),
@@ -39,47 +47,36 @@ export function registerReadTools(server: McpServer, deps: Deps, connection: Con
     },
     ({ conversation_id, limit, cursor }) =>
       toolResult(async () => {
-        const contact = await requireContact(deps, connection.id, conversation_id)
+        const { link, contact } = await findConversation(deps, links, conversation_id)
+        const { connection } = link
         const page = await deps.store.listMessages(connection.id, contact.id, limit, cursor)
         return untrusted({
-          conversation: conversationView(contact, deps.now()),
+          conversation: conversationView(deps, connection, contact),
           messages: page.items.map(messageView),
           next_cursor: page.cursor ?? null,
         })
       })
   )
 
-  server.registerTool(
-    "connection_status",
-    {
-      description:
-        "Show the connected WhatsApp number, whether messages are arriving, and the webhook values to paste into Meta.",
-      annotations: readOnly,
-    },
-    () =>
-      toolResult(async () => {
-        const view = connectionView(connection, deps.publicUrl)
-        return {
-          number: view.displayPhone,
-          name: view.verifiedName,
-          receiving_messages: view.receiving,
-          webhook_url: view.webhookUrl,
-          verify_token: view.verifyToken,
-        }
-      })
-  )
-
+  const numbers = links.filter(({ connection }) => connection.channel === "whatsapp")
+  if (!numbers.length) return
   server.registerTool(
     "list_templates",
     {
       description:
-        "List message templates approved by Meta. They are the only way to write to a customer after the 24-hour window. Only usable ones can be drafted.",
+        "List WhatsApp message templates approved by Meta. They are the only way to write to a WhatsApp customer after the 24-hour window. Only usable ones can be drafted, and only for the same number.",
       annotations: readOnly,
     },
     () =>
       toolResult(async () => {
-        const token = await deps.sealer.open(connection.sealedToken, connection.id)
-        return { templates: await deps.meta.listTemplates(token, connection.wabaId) }
+        const lists = await Promise.all(
+          numbers.map(async ({ connection }) => {
+            const token = await deps.sealer.open(connection.sealedToken, connection.id)
+            const templates = await deps.meta.listTemplates(token, connection.wabaId)
+            return templates.map(template => ({ account: connection.handle, ...template }))
+          })
+        )
+        return { templates: lists.flat() }
       })
   )
 }

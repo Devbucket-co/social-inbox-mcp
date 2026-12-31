@@ -1,26 +1,10 @@
+import { ChannelRejected, ChannelUncertain } from "#app/channels/errors"
 import { hmac } from "#app/meta/signature"
 import { recipientOf } from "#app/meta/identity"
 import type { Contact, Draft } from "#app/shared/types"
 import { toTemplate, type RawTemplate, type Template } from "#app/meta/templates"
 
 const TIMEOUT_MS = 15_000
-
-export class MetaRejected extends Error {
-  constructor(
-    message: string,
-    readonly code: number | undefined
-  ) {
-    super(message)
-    this.name = "MetaRejected"
-  }
-}
-
-export class MetaUncertain extends Error {
-  constructor(cause: unknown) {
-    super("Meta did not confirm the request.", { cause })
-    this.name = "MetaUncertain"
-  }
-}
 
 export type PhoneNumber = { id: string; display_phone_number: string; verified_name?: string }
 export type MetaClient = ReturnType<typeof createMetaClient>
@@ -39,11 +23,12 @@ export function createMetaClient(version: string, fetcher: typeof fetch = fetch)
       })
       data = await response.json()
     } catch (error) {
-      throw new MetaUncertain(error)
+      throw new ChannelUncertain(error)
     }
-    if (response.status >= 500 || (response.ok && !data)) throw new MetaUncertain(response.status)
+    if (response.status >= 500 || (response.ok && !data))
+      throw new ChannelUncertain(response.status)
     if (!response.ok || !data)
-      throw new MetaRejected(
+      throw new ChannelRejected(
         data?.error?.message ?? `Meta answered ${response.status}`,
         data?.error?.code
       )
@@ -99,7 +84,7 @@ export function createMetaClient(version: string, fetcher: typeof fetch = fetch)
         body: { messaging_product: "whatsapp", ...recipientOf(contact), ...content },
       })
       const id = result.messages?.[0]?.id
-      if (!id) throw new MetaUncertain("no message id")
+      if (!id) throw new ChannelUncertain("no message id")
       return id
     },
   }

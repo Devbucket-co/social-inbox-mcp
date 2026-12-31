@@ -26,7 +26,8 @@ describe.each(STORES)("MCPize callers on %s", (_, open) => {
   })
   afterEach(() => opened.close())
 
-  const idOf = (status: Record<string, any>) => String(status.webhook_url).split("/").at(-1)!
+  const idOf = (status: Record<string, any>) =>
+    String(status.apps[0].webhook_url).split("/").at(-1)!
   const connectWith = (headers: Record<string, string>) => h.mcp("gateway-token", headers)
   const statusOf = async (headers: Record<string, string>) =>
     (await connectWith(headers)).call("connection_status")

@@ -1,4 +1,4 @@
-import type { Connection, Grant } from "#app/shared/types"
+import type { Connection, Grant, InboxLink } from "#app/shared/types"
 import { field, type Table } from "#app/store/d1-table"
 import { keys } from "#app/store/keys"
 import type { Store } from "#app/store/store"
@@ -12,8 +12,10 @@ type ConnectionStore = Pick<
   | "addKey"
   | "updateCredentials"
   | "markFirstEvent"
-  | "getNumberOwner"
-  | "claimNumber"
+  | "getAccountOwner"
+  | "claimAccount"
+  | "linkInbox"
+  | "listLinks"
   | "putGrant"
   | "getGrant"
   | "takeGrant"
@@ -22,8 +24,8 @@ type ConnectionStore = Pick<
 const MAX_LISTED = 500
 
 export function d1Connections(table: Table): ConnectionStore {
-  const ownerOf = async (phoneNumberId: string) =>
-    (await table.get(keys.number(phoneNumberId)))?.connectionId as string | undefined
+  const ownerOf = async (accountKey: string) =>
+    (await table.get(keys.account(accountKey)))?.connectionId as string | undefined
 
   return {
     putConnection: connection =>
@@ -55,9 +57,9 @@ export function d1Connections(table: Table): ConnectionStore {
       await table.patch(keys.connection(id), { firstEventAt }, { where })
     },
 
-    getNumberOwner: ownerOf,
-    async claimNumber(phoneNumberId, connectionId, previous) {
-      const { pk, sk } = keys.number(phoneNumberId)
+    getAccountOwner: ownerOf,
+    async claimAccount(accountKey, connectionId, previous) {
+      const { pk, sk } = keys.account(accountKey)
       const claimed = await table.first(
         `INSERT INTO items (pk, sk, body) VALUES (?, ?, ?)
          ON CONFLICT (pk, sk) DO UPDATE SET body = excluded.body
@@ -67,9 +69,15 @@ export function d1Connections(table: Table): ConnectionStore {
         JSON.stringify({ connectionId }),
         previous ?? ""
       )
-      return claimed ? connectionId : (await ownerOf(phoneNumberId))!
+      return claimed ? connectionId : (await ownerOf(accountKey))!
     },
 
+    linkInbox: (inboxId, link) => table.put(keys.link(inboxId, link.connectionId), link),
+    async listLinks(inboxId) {
+      const sql = "SELECT sk, body FROM items WHERE pk = ? ORDER BY sk"
+      const rows = await table.rows(sql, keys.link(inboxId, "").pk)
+      return rows.map(row => row.body as InboxLink)
+    },
     putGrant: grant => table.put(keys.grant(grant.hash), grant, { expiresAt: grant.expiresAt }),
     getGrant: async hash => (await table.get(keys.grant(hash))) as Grant | undefined,
     takeGrant: async hash => (await table.remove(keys.grant(hash))) as Grant | undefined,

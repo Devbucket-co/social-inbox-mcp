@@ -1,6 +1,6 @@
 import { requireOpenWindow, staleDraft } from "#app/drafts/drafts"
 import { requireContact } from "#app/inbox/inbox"
-import { MetaRejected } from "#app/meta/client"
+import { ChannelRejected } from "#app/channels/errors"
 import type { Deps } from "#app/shared/deps"
 import { notFound } from "#app/shared/errors"
 import type { Connection, Draft, Message } from "#app/shared/types"
@@ -8,11 +8,12 @@ import type { Connection, Draft, Message } from "#app/shared/types"
 type Approval = { draftId: string; version: number; userId: string }
 
 export async function approveDraft(deps: Deps, connection: Connection, approval: Approval) {
-  const { store, sealer, meta, now } = deps
+  const { store, sealer, channels, now } = deps
+  const channel = channels[connection.channel]
   const seen = await store.getDraft(connection.id, approval.draftId)
   if (!seen) throw notFound("Draft")
   const contact = await requireContact(deps, connection.id, seen.contactId)
-  requireOpenWindow(seen, contact, now())
+  requireOpenWindow(deps, connection, seen, contact)
   const token = await sealer.open(connection.sealedToken, connection.id)
   const draft = await store.updatePendingDraft(connection.id, seen.id, approval.version, {
     status: "sending",
@@ -23,12 +24,15 @@ export async function approveDraft(deps: Deps, connection: Connection, approval:
 
   let messageId: string
   try {
-    messageId = await meta.send(token, connection.phoneNumberId, contact, draft)
+    messageId = await channel.send(token, connection, contact, draft)
   } catch (error) {
     const outcome =
-      error instanceof MetaRejected
+      error instanceof ChannelRejected
         ? { status: "failed" as const, error: error.message }
-        : { status: "unknown" as const, error: "WhatsApp did not confirm. Check before resending." }
+        : {
+            status: "unknown" as const,
+            error: `${channel.label} did not confirm. Check before resending.`,
+          }
     await store.finishDraft(connection.id, draft.id, outcome)
     return { ...draft, ...outcome }
   }

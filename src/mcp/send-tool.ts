@@ -1,30 +1,34 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
-import { z } from "zod"
+import type { Link } from "#app/connections/links"
 import { approveDraft } from "#app/drafts/approve"
 import { createDraft } from "#app/drafts/drafts"
 import { draftView } from "#app/drafts/view"
-import { Template } from "#app/mcp/draft-tools"
+import { findConversation } from "#app/inbox/inbox"
+import { Content } from "#app/mcp/draft-tools"
 import { toolResult } from "#app/mcp/result"
 import type { Deps } from "#app/shared/deps"
-import type { Connection } from "#app/shared/types"
+import { AppError } from "#app/shared/errors"
 
 const NEXT: Record<string, string> = {
   sent: "Sent.",
-  failed: "WhatsApp refused it. Tell your user why.",
-  unknown: "WhatsApp did not confirm. Do not send it again; ask your user to check the chat.",
+  failed: "The app refused it. Tell your user why.",
+  unknown: "The app did not confirm. Do not send it again; ask your user to check the chat.",
 }
 
-export function registerSendTool(server: McpServer, deps: Deps, connection: Connection) {
+const sendingOff = (app: string) =>
+  new AppError(
+    409,
+    "sending_off",
+    `Sending is off for this ${app} account. Draft the reply instead, or let your user allow it with add_app.`
+  )
+
+export function registerSendTool(server: McpServer, deps: Deps, links: Link[]) {
   server.registerTool(
     "send_message",
     {
       description:
-        "Send a real WhatsApp message to a customer. It cannot be undone. Show your user the exact text and get their yes first. Give text when can_reply_freely is true, otherwise a template.",
-      inputSchema: {
-        conversation_id: z.string(),
-        text: z.string().max(4096).optional(),
-        template: Template.optional(),
-      },
+        "Send a real message to a customer. It cannot be undone. Show your user the exact text and get their yes first. Works only for accounts where connection_status shows can_send. Give text when can_reply_freely is true, otherwise a WhatsApp template.",
+      inputSchema: Content,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -34,14 +38,18 @@ export function registerSendTool(server: McpServer, deps: Deps, connection: Conn
     },
     ({ conversation_id, text, template }) =>
       toolResult(async () => {
-        const draft = await createDraft(deps, connection, {
-          contactId: conversation_id,
-          text,
-          template,
-        })
+        const { link, contact } = await findConversation(deps, links, conversation_id)
+        const { connection, canSend } = link
+        if (!canSend) throw sendingOff(deps.channels[connection.channel].label)
+        const input = { contactId: contact.id, text, template }
+        const draft = await createDraft(deps, connection, input)
         const approval = { draftId: draft.id, version: draft.version, userId: "ai-app" }
         const result = await approveDraft(deps, connection, approval)
-        return { ...draftView(result, deps.now()), next_step: NEXT[result.status] }
+        return {
+          app: connection.channel,
+          ...draftView(result, deps.now()),
+          next_step: NEXT[result.status],
+        }
       })
   )
 }

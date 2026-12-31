@@ -8,6 +8,7 @@ import type {
   DraftPatch,
   Grant,
   Identity,
+  InboxLink,
   Message,
 } from "#app/shared/types"
 
@@ -20,8 +21,10 @@ export interface Store {
   deleteConnection(id: string): Promise<void>
   addKey(id: string, key: ApiKey): Promise<void>
   updateCredentials(id: string, credentials: Credentials): Promise<void>
-  getNumberOwner(phoneNumberId: string): Promise<string | undefined>
-  claimNumber(phoneNumberId: string, connectionId: string, previous?: string): Promise<string>
+  getAccountOwner(accountKey: string): Promise<string | undefined>
+  claimAccount(accountKey: string, connectionId: string, previous?: string): Promise<string>
+  linkInbox(inboxId: string, link: InboxLink): Promise<void>
+  listLinks(inboxId: string): Promise<InboxLink[]>
   putGrant(grant: Grant): Promise<void>
   getGrant(hash: string): Promise<Grant | undefined>
   takeGrant(hash: string): Promise<Grant | undefined>
@@ -29,7 +32,7 @@ export interface Store {
 
   claimAlias(connectionId: string, alias: string, contactId: string): Promise<string>
   getAlias(connectionId: string, alias: string): Promise<string | undefined>
-  saveIdentity(connectionId: string, contactId: string, identity: Identity): Promise<void>
+  saveIdentity(connectionId: string, contactId: string, identity: Partial<Identity>): Promise<void>
   touchContact(message: Message): Promise<void>
   getContact(connectionId: string, contactId: string): Promise<Contact | undefined>
   listContacts(connectionId: string, limit: number): Promise<Contact[]>

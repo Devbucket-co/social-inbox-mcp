@@ -50,12 +50,11 @@ export function memoryStore(): Store {
     },
     getAlias: async (connectionId, alias) => aliases.get(key(connectionId, alias)),
     async saveIdentity(connectionId, id, identity) {
-      const known = Object.fromEntries(Object.entries(identity).filter(([, value]) => value))
-      const base = { phone: "", waUserId: "", username: "", name: "", ...EMPTY, connectionId, id }
+      const base = { phone: "", userId: "", username: "", name: "", ...EMPTY, connectionId, id }
       contacts.set(key(connectionId, id), {
         ...base,
         ...contacts.get(key(connectionId, id)),
-        ...known,
+        ...identity,
       })
     },
     async touchContact(message) {

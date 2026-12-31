@@ -1,7 +1,6 @@
 import { Hono } from "hono"
 import { bodyLimit } from "hono/body-limit"
 import { safeEqual } from "#app/crypto/keys"
-import { isSignatureValid } from "#app/meta/signature"
 import type { Deps } from "#app/shared/deps"
 import { ingest } from "#app/webhook/ingest"
 
@@ -15,7 +14,7 @@ function parseJson(body: Uint8Array): unknown {
   }
 }
 
-export function webhookRoutes(deps: Pick<Deps, "store" | "sealer" | "now">) {
+export function webhookRoutes(deps: Pick<Deps, "store" | "sealer" | "now" | "channels">) {
   return new Hono()
     .get("/:id", async c => {
       const connection = await deps.store.getConnection(c.req.param("id"))
@@ -31,9 +30,10 @@ export function webhookRoutes(deps: Pick<Deps, "store" | "sealer" | "now">) {
       if (!connection) return c.text("Not found", 404)
       const body = new Uint8Array(await c.req.arrayBuffer())
       const secret = await deps.sealer.open(connection.sealedSecret, connection.id)
-      if (!isSignatureValid(body, c.req.header("x-hub-signature-256"), secret))
+      const channel = deps.channels[connection.channel]
+      if (!channel.isGenuine(body, c.req.raw.headers, secret))
         return c.text("Invalid signature", 401)
-      await ingest(deps, connection, parseJson(body))
+      await ingest(deps, connection.id, channel.read(connection, parseJson(body)))
       if (!connection.firstEventAt) await deps.store.markFirstEvent(connection.id, deps.now())
       return c.text("ok")
     })

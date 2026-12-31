@@ -27,8 +27,15 @@ export function memoryProvider(redirectUrl = CALLBACK) {
   return { provider, saved }
 }
 
-export async function submitForm(app: App, url: URL, extra: Record<string, string> = {}) {
-  const page = await app.request(url.pathname + url.search)
+export async function submitForm(
+  app: App,
+  start: URL,
+  extra: Record<string, string> = {},
+  { channel = "whatsapp", cookie = "" } = {}
+) {
+  const url = new URL(start)
+  url.searchParams.set("app", channel)
+  const page = await app.request(url.pathname + url.search, { headers: { cookie } })
   const html = await page.text()
   const hidden = [...html.matchAll(/type="hidden" name="([^"]*)" value="([^"]*)"/g)]
   const body = new URLSearchParams({
@@ -36,8 +43,16 @@ export async function submitForm(app: App, url: URL, extra: Record<string, strin
     ...FORM,
     ...extra,
   })
-  const answer = await app.request(url.pathname, { method: "POST", body })
+  const answer = await app.request(url.pathname, { method: "POST", body, headers: { cookie } })
   const text = await answer.text()
   const href = text.match(/class="button" href="([^"]*)"/)?.[1]?.replaceAll("&amp;", "&")
-  return { page, html, status: answer.status, text, finish: href ? new URL(href) : undefined }
+  const saved = answer.headers.get("set-cookie")?.split(";")[0] ?? cookie
+  return {
+    page,
+    html,
+    cookie: saved,
+    status: answer.status,
+    text,
+    finish: href ? new URL(href) : undefined,
+  }
 }

@@ -1,30 +1,22 @@
 import { randomUUID } from "node:crypto"
+import type { Account } from "#app/channels/channel"
 import { createApiKey, randomToken } from "#app/crypto/keys"
-import { MetaRejected } from "#app/meta/client"
 import type { Deps } from "#app/shared/deps"
 import { AppError, notFound } from "#app/shared/errors"
-import type { Connection } from "#app/shared/types"
+import type { Channel, Connection } from "#app/shared/types"
 
-export type NewConnection = {
-  podId: string
-  userId: string
-  label: string
-  accessToken: string
-  appSecret: string
-  phoneNumberId: string
-  wabaId: string
-  pin?: string
-}
+type Owner = { podId: string; userId: string; label: string }
+type Values = Record<string, unknown>
 
 const SELF_SERVE = "self-serve"
 
 export const connectionView = (connection: Connection, publicUrl: string) => ({
   id: connection.id,
+  app: connection.channel,
   label: connection.label,
-  phoneNumberId: connection.phoneNumberId,
-  wabaId: connection.wabaId,
-  displayPhone: connection.displayPhone,
-  verifiedName: connection.verifiedName,
+  accountId: connection.accountId,
+  handle: connection.handle,
+  title: connection.title,
   webhookUrl: `${publicUrl}/webhooks/${connection.id}`,
   verifyToken: connection.verifyToken,
   receiving: Boolean(connection.firstEventAt),
@@ -32,36 +24,20 @@ export const connectionView = (connection: Connection, publicUrl: string) => ({
   keys: connection.keys.map(({ id, label, createdAt }) => ({ id, label, createdAt })),
 })
 
-async function checkWithMeta({ meta }: Deps, input: NewConnection) {
-  const { accessToken, appSecret, wabaId, phoneNumberId, pin } = input
-  try {
-    const number = await meta.findPhoneNumber(accessToken, appSecret, wabaId, phoneNumberId)
-    if (!number)
-      throw new AppError(
-        422,
-        "number_not_found",
-        "That phone number ID is not in this WhatsApp account."
-      )
-    if (pin) await meta.registerNumber(accessToken, phoneNumberId, pin)
-    await meta.subscribe(accessToken, wabaId)
-    return number
-  } catch (error) {
-    if (error instanceof MetaRejected)
-      throw new AppError(422, "meta_rejected", `Meta rejected these details: ${error.message}`)
-    throw error
-  }
-}
-
-async function saveConnection(deps: Deps, input: NewConnection, existing?: Connection) {
-  const { store, sealer, now } = deps
-  const number = await checkWithMeta(deps, input)
+async function saveConnection(
+  { store, sealer, now }: Deps,
+  channel: Channel,
+  account: Account,
+  owner: Owner,
+  existing?: Connection
+) {
   const id = existing?.id ?? randomUUID()
   const credentials = {
-    wabaId: input.wabaId,
-    displayPhone: number.display_phone_number,
-    verifiedName: number.verified_name ?? "",
-    sealedToken: await sealer.seal(input.accessToken, id),
-    sealedSecret: await sealer.seal(input.appSecret, id),
+    wabaId: account.wabaId,
+    handle: account.handle,
+    title: account.title,
+    sealedToken: await sealer.seal(account.token, id),
+    sealedSecret: await sealer.seal(account.secret, id),
   }
   if (existing) {
     await store.updateCredentials(id, credentials)
@@ -70,20 +46,22 @@ async function saveConnection(deps: Deps, input: NewConnection, existing?: Conne
   const connection: Connection = {
     ...credentials,
     id,
-    podId: input.podId,
-    label: input.label,
-    phoneNumberId: input.phoneNumberId,
+    channel,
+    podId: owner.podId,
+    label: owner.label,
+    accountId: account.accountId,
     verifyToken: randomToken(),
     keys: [],
-    createdBy: input.userId,
+    createdBy: owner.userId,
     createdAt: now(),
   }
   await store.putConnection(connection)
   return connection
 }
 
-export async function createConnection(deps: Deps, input: NewConnection) {
-  const connection = await saveConnection(deps, input)
+export async function createConnection(deps: Deps, owner: Owner, values: Values) {
+  const account = await deps.channels.whatsapp.check(values)
+  const connection = await saveConnection(deps, "whatsapp", account, owner)
   const { apiKey } = await issueKey(deps, connection.id, "ActionBoard")
   const saved = (await deps.store.getConnection(connection.id)) ?? connection
   return {
@@ -93,21 +71,26 @@ export async function createConnection(deps: Deps, input: NewConnection) {
   }
 }
 
-export async function connectNumber(
-  deps: Deps,
-  input: Omit<NewConnection, "podId" | "userId" | "label">
-) {
-  const owner = await deps.store.getNumberOwner(input.phoneNumberId)
-  const existing = owner ? await deps.store.getConnection(owner) : undefined
-  const details = { ...input, podId: SELF_SERVE, userId: SELF_SERVE, label: "WhatsApp" }
-  const connection = await saveConnection(deps, details, existing)
-  if (existing) return connection
-  const winner = await deps.store.claimNumber(input.phoneNumberId, connection.id, owner)
-  if (winner === connection.id) return connection
-  await deps.store.deleteConnection(connection.id)
-  const kept = await deps.store.getConnection(winner)
-  if (!kept) throw new AppError(409, "try_again", "This number is being connected. Try again.")
-  return kept
+export async function connectAccount(deps: Deps, channel: Channel, values: Values) {
+  const { store, channels } = deps
+  const adapter = channels[channel]
+  const account = await adapter.check(values)
+  const accountKey = channel === "whatsapp" ? account.accountId : `${channel}:${account.accountId}`
+  const owner = await store.getAccountOwner(accountKey)
+  const existing = owner ? await store.getConnection(owner) : undefined
+  const self = { podId: SELF_SERVE, userId: SELF_SERVE, label: adapter.label }
+  const connection = await saveConnection(deps, channel, account, self, existing)
+  if (!existing) {
+    const winner = await store.claimAccount(accountKey, connection.id, owner)
+    if (winner !== connection.id) {
+      await store.deleteConnection(connection.id)
+      const kept = await store.getConnection(winner)
+      if (!kept) throw new AppError(409, "try_again", "This account is being connected. Try again.")
+      return kept
+    }
+  }
+  await adapter.activate?.(connection.id, account)
+  return connection
 }
 
 export async function issueKey(

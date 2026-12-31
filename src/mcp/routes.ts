@@ -17,9 +17,7 @@ export function mcpRoutes(deps: Deps) {
           "WWW-Authenticate": `Bearer resource_metadata="${deps.publicUrl}/.well-known/oauth-protected-resource/mcp"`,
         })
       const server =
-        "locked" in access
-          ? buildLockedServer(deps, access.locked)
-          : buildServer(deps, access.connection, access.canSend)
+        "locked" in access ? buildLockedServer(deps, access.locked) : buildServer(deps, access)
       const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true })
       await server.connect(transport)
       return transport.handleRequest(c.req.raw)

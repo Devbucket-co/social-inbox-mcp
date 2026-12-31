@@ -1,14 +1,21 @@
 # social-inbox-mcp
 
-A hosted MCP server for WhatsApp. Anyone adds one URL to their AI app, signs in with the values from their own Meta
-app, and their AI can read chats, draft replies and, if they allow it, send them. It uses Meta's official Cloud API.
+One hosted MCP server for customer chats. Anyone adds one URL to their AI app, connects their own accounts, and their AI
+can read chats, draft replies and, if they allow it, send them.
+
+| App      | What the user enters                                  | Reply limit                             |
+| -------- | ----------------------------------------------------- | --------------------------------------- |
+| WhatsApp | Phone number ID, account ID, access token, app secret | 24 hours, then approved templates only  |
+| Telegram | Bot token from @BotFather                             | None, but the customer must write first |
 
 ## Connect
 
 1. In the AI app, add `<PUBLIC_URL>/mcp`. In Claude Code:
    `claude mcp add --transport http social-inbox <PUBLIC_URL>/mcp`, then `/mcp` to sign in.
-2. The browser opens the connect page. Enter the phone number ID, account ID, access token and app secret.
-3. Paste the callback URL and verify token it shows into the Meta app, and subscribe to `messages`.
+2. The browser opens the connect page. Choose an app and enter its values. Add more apps before finishing, or later by
+   asking the AI, which gets a private 10-minute link from `add_app`.
+3. WhatsApp only: paste the callback URL and verify token it shows into the Meta app, and subscribe to `messages` and
+   `user_id_update`. Telegram needs nothing else.
 
 Apps that take a key instead of a browser sign-in: open `<PUBLIC_URL>/connect` to get one.
 
@@ -26,13 +33,14 @@ everything on restart. Production requires `STORE=dynamo`, `TABLE_NAME` and `KMS
 
 ## Routes
 
-| Route                                                 | Used by                                   | Protected by                                    |
-| ----------------------------------------------------- | ----------------------------------------- | ----------------------------------------------- |
-| `POST /mcp`                                           | MCP clients                               | Bearer key of one connection                    |
-| `/webhooks/:connectionId`                             | Meta                                      | Verify token (GET), app secret signature (POST) |
-| `/authorize`, `/token`, `/register`, `/.well-known/*` | AI apps                                   | OAuth with PKCE                                 |
-| `/connect`                                            | People                                    | Their Meta credentials                          |
-| `/admin/*`                                            | Optional, off unless `SERVICE_KEY` is set | `x-service-key`                                 |
+| Route                                                 | Used by                                   | Protected by                                     |
+| ----------------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| `POST /mcp`                                           | MCP clients                               | Access token or key of an inbox                  |
+| `/webhooks/:connectionId`                             | Meta, Telegram                            | App secret signature, or Telegram's secret token |
+| `/authorize`, `/token`, `/register`, `/.well-known/*` | AI apps                                   | OAuth with PKCE                                  |
+| `/connect`                                            | People                                    | Their own credentials                            |
+| `/add`                                                | People, to add an app later               | Private link that expires after 10 minutes       |
+| `/admin/*`                                            | Optional, off unless `SERVICE_KEY` is set | `x-service-key`                                  |
 
 ## How it is hosted
 
@@ -51,12 +59,16 @@ Connection attempts are limited per address, see `ratelimits` in `wrangler.jsonc
 3. Once: `npx wrangler secret put` for `LOCAL_ENCRYPTION_KEY` (`openssl rand -hex 32`; losing it means every user must
    reconnect).
 
+## Add a channel
+
+Implement `ChannelAdapter` (`src/channels/channel.ts`), add it to `CHANNELS`, `registry.ts` and `src/web/apps.ts`.
+
 ## Rules this service keeps
 
-- `send_message` exists only when the owner ticked "Let the AI send messages". The AI app is expected to ask first, but
+- `send_message` exists only when the owner ticked "Let the AI send messages", separately for each account. The AI app is expected to ask first, but
   MCP cannot force it to. Without the tick the AI can only read and draft.
-- Free text is sent only within 24 hours of the customer's last message; after that, templates only.
-- A send Meta did not confirm becomes `unknown` and is never retried.
+- On WhatsApp, free text is sent only within 24 hours of the customer's last message; after that, templates only.
+- A send the app did not confirm becomes `unknown` and is never retried.
 - Tokens and app secrets are encrypted; keys are stored as hashes. None of them, nor message text, is logged.
 - Disconnecting deletes the credentials at once. Stored chats become unreachable and expire after `RETENTION_DAYS`.
 

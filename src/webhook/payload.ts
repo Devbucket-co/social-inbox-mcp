@@ -55,6 +55,18 @@ export const MessagesValue = z.looseObject({
   statuses: z.array(z.unknown()).default([]),
 })
 
+export const IdUpdates = z.looseObject({
+  metadata: z.looseObject({ phone_number_id: z.string() }),
+  user_id_update: z
+    .array(
+      z.looseObject({
+        wa_id: text,
+        user_id: z.looseObject({ previous: text, current: text }).optional(),
+      })
+    )
+    .default([]),
+})
+
 export const parseMessage = (value: unknown) => Message.safeParse(value).data
 export const parseStatus = (value: unknown) => Status.safeParse(value).data
 

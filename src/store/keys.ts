@@ -8,7 +8,11 @@ export const keys = {
     sk: `CONTACT#${contactId}`,
   }),
   draft: (id: string, draftId: string): Key => ({ pk: `CONN#${id}`, sk: `DRAFT#${draftId}` }),
-  number: (phoneNumberId: string): Key => ({ pk: `NUMBER#${phoneNumberId}`, sk: "NUMBER" }),
+  account: (accountKey: string): Key => ({ pk: `NUMBER#${accountKey}`, sk: "NUMBER" }),
+  link: (inboxId: string, connectionId: string): Key => ({
+    pk: `INBOXLINKS#${inboxId}`,
+    sk: `LINK#${connectionId}`,
+  }),
   grant: (hash: string): Key => ({ pk: `GRANT#${hash}`, sk: "GRANT" }),
   chat: (id: string, contactId: string) => `CHAT#${id}#${contactId}`,
   status: (id: string, messageId: string): Key => ({

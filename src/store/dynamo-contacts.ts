@@ -10,7 +10,7 @@ type ContactStore = Pick<
 
 const EMPTY = {
   phone: "",
-  waUserId: "",
+  userId: "",
   username: "",
   name: "",
   lastMessageAt: 0,
@@ -32,8 +32,7 @@ export function dynamoContacts(table: Table, expiresAt: () => number): ContactSt
       (await table.get(keys.alias(connectionId, alias)))?.contactId as string | undefined,
 
     async saveIdentity(connectionId, id, identity) {
-      const known = Object.fromEntries(Object.entries(identity).filter(([, value]) => value))
-      const set = setExpression({ ...known, connectionId, id, expiresAt: expiresAt() })
+      const set = setExpression({ ...identity, connectionId, id, expiresAt: expiresAt() })
       await table.update(keys.contact(connectionId, id), {
         UpdateExpression: `SET ${set.clause}`,
         ExpressionAttributeNames: set.names,

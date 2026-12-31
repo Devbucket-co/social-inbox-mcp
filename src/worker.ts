@@ -1,5 +1,6 @@
 import { createApp } from "#app/app"
 import { localSealer } from "#app/crypto/local-sealer"
+import { createChannels } from "#app/channels/registry"
 import { createMetaClient } from "#app/meta/client"
 import { d1Store } from "#app/store/d1-store"
 import { openD1, type Database } from "#app/store/d1-table"
@@ -16,7 +17,7 @@ type Env = {
   MCPIZE_PROXY_SECRET?: string
 }
 
-const FORMS = ["/connect", "/authorize"]
+const FORMS = ["/connect", "/authorize", "/add"]
 const OAUTH = ["/register", "/token"]
 
 async function isOverLimit(request: Request, env: Env) {
@@ -36,10 +37,13 @@ export default {
         status: 429,
         headers: { "retry-after": "60" },
       })
+    const fetcher: typeof fetch = (input, init) => fetch(input, init)
+    const meta = createMetaClient(env.META_GRAPH_VERSION, fetcher)
     const app = createApp({
       store: d1Store(env.DB, Number(env.RETENTION_DAYS)),
       sealer: localSealer(env.LOCAL_ENCRYPTION_KEY),
-      meta: createMetaClient(env.META_GRAPH_VERSION, (input, init) => fetch(input, init)),
+      meta,
+      channels: createChannels(meta, env.PUBLIC_URL, fetcher),
       publicUrl: env.PUBLIC_URL,
       mcpizeSecret: env.MCPIZE_PROXY_SECRET,
       now: Date.now,

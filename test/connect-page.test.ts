@@ -14,7 +14,7 @@ describe("connect page", () => {
   it("gives a key for apps that take one, and only sends when ticked", async () => {
     const tools = async (extra = {}) => {
       const { text } = await submitForm(h.app, PAGE, extra)
-      const { client } = await h.mcp(text.match(/Bearer (wam\.[^"]+)"/)![1]!)
+      const { client } = await h.mcp(text.match(/Bearer ([^"]+)"/)![1]!)
       return (await client.listTools()).tools.map(tool => tool.name)
     }
     expect(await tools()).not.toContain("send_message")

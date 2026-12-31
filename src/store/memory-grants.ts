@@ -1,22 +1,34 @@
-import type { Grant } from "#app/shared/types"
+import type { Grant, InboxLink } from "#app/shared/types"
 import type { Store } from "#app/store/store"
 
 type GrantStore = Pick<
   Store,
-  "getNumberOwner" | "claimNumber" | "putGrant" | "getGrant" | "takeGrant"
+  | "getAccountOwner"
+  | "claimAccount"
+  | "linkInbox"
+  | "listLinks"
+  | "putGrant"
+  | "getGrant"
+  | "takeGrant"
 >
 
 export function memoryGrants(): GrantStore {
   const numbers = new Map<string, string>()
+  const links = new Map<string, Map<string, InboxLink>>()
   const grants = new Map<string, Grant>()
   return {
-    getNumberOwner: async phoneNumberId => numbers.get(phoneNumberId),
-    async claimNumber(phoneNumberId, connectionId, previous) {
-      const owner = numbers.get(phoneNumberId)
+    getAccountOwner: async accountKey => numbers.get(accountKey),
+    async claimAccount(accountKey, connectionId, previous) {
+      const owner = numbers.get(accountKey)
       if (owner && owner !== previous) return owner
-      numbers.set(phoneNumberId, connectionId)
+      numbers.set(accountKey, connectionId)
       return connectionId
     },
+    async linkInbox(inboxId, link) {
+      const inbox = links.get(inboxId) ?? new Map<string, InboxLink>()
+      links.set(inboxId, inbox.set(link.connectionId, { ...link }))
+    },
+    listLinks: async inboxId => [...(links.get(inboxId)?.values() ?? [])],
     async putGrant(grant) {
       grants.set(grant.hash, { ...grant })
     },

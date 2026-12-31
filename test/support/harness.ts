@@ -2,9 +2,11 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 import { createApp } from "#app/app"
 import { localSealer } from "#app/crypto/local-sealer"
+import { createChannels } from "#app/channels/registry"
 import { createMetaClient } from "#app/meta/client"
 import { hmac } from "#app/meta/signature"
 import type { Deps } from "#app/shared/deps"
+import { fakeTelegram } from "./fake-telegram.js"
 import type { Store } from "#app/store/store"
 
 export const SERVICE_KEY = "s".repeat(40)
@@ -55,10 +57,13 @@ export function harness(
     state.sent.push(JSON.parse(String(init?.body)))
     return state.send?.() ?? Response.json({ messages: [{ id: `wamid.out${state.sent.length}` }] })
   }
+  const telegram = fakeTelegram()
+  const meta = createMetaClient("v27.0", fakeMeta)
   const app = createApp({
     store,
     sealer: localSealer("ab".repeat(32)),
-    meta: createMetaClient("v27.0", fakeMeta),
+    meta,
+    channels: createChannels(meta, publicUrl, telegram.fetcher),
     publicUrl,
     serviceKey: SERVICE_KEY,
     mcpizeSecret: MCPIZE_SECRET,
@@ -91,14 +96,12 @@ export function harness(
     } as Json
   }
 
-  const post = (connectionId: string, value: Json, signWith = APP_SECRET) => {
+  const post = (connectionId: string, value: Json, signWith = APP_SECRET, field = "messages") => {
     const body = JSON.stringify({
       object: "whatsapp_business_account",
       entry: [
         {
-          changes: [
-            { field: "messages", value: { metadata: { phone_number_id: PHONE_ID }, ...value } },
-          ],
+          changes: [{ field, value: { metadata: { phone_number_id: PHONE_ID }, ...value } }],
         },
       ],
     })
@@ -123,7 +126,7 @@ export function harness(
     }
     return { client, call }
   }
-  return { app, state, admin, connect, post, mcp }
+  return { app, state, telegram: telegram.state, admin, connect, post, mcp }
 }
 
 export const inbound = (

@@ -6,7 +6,12 @@ export type ApiKey = {
   canSend?: boolean
 }
 
-export type TokenKind = "client" | "code" | "access" | "refresh"
+export const CHANNELS = ["whatsapp", "telegram"] as const
+export type Channel = (typeof CHANNELS)[number]
+
+export type TokenKind = "client" | "code" | "access" | "refresh" | "key" | "setup" | "invite"
+
+export type InboxLink = { connectionId: string; canSend: boolean }
 
 export type Grant = {
   hash: string
@@ -18,22 +23,23 @@ export type Grant = {
   redirectUri?: string
   challenge?: string
   connectionId?: string
-  canSend?: boolean
+  inboxId?: string
 }
 
 export type Credentials = Pick<
   Connection,
-  "wabaId" | "displayPhone" | "verifiedName" | "sealedToken" | "sealedSecret"
+  "wabaId" | "handle" | "title" | "sealedToken" | "sealedSecret"
 >
 
 export type Connection = {
   id: string
+  channel: Channel
   podId: string
   label: string
-  phoneNumberId: string
+  accountId: string
   wabaId: string
-  displayPhone: string
-  verifiedName: string
+  handle: string
+  title: string
   sealedToken: string
   sealedSecret: string
   verifyToken: string
@@ -45,7 +51,7 @@ export type Connection = {
 
 export type Identity = {
   phone: string
-  waUserId: string
+  userId: string
   username: string
   name: string
 }

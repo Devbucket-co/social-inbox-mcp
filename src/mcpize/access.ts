@@ -1,5 +1,5 @@
 import type { Access } from "#app/connections/authenticate"
-import { connectNumber } from "#app/connections/connections"
+import { connectAccount } from "#app/connections/connections"
 import { CredentialsInput } from "#app/connections/input"
 import { hashOf, safeEqual } from "#app/crypto/keys"
 import {
@@ -9,7 +9,7 @@ import {
   SERVER_ID,
   USER_ID,
 } from "#app/mcpize/headers"
-import { MetaUncertain } from "#app/meta/client"
+import { ChannelUncertain } from "#app/channels/errors"
 import type { Deps } from "#app/shared/deps"
 import { AppError } from "#app/shared/errors"
 
@@ -34,7 +34,7 @@ async function connectionFor(deps: Deps, caller: string[], input: CredentialsInp
     const known = await store.getConnection(link.connectionId)
     if (known) return known
   }
-  const connection = await connectNumber(deps, input)
+  const connection = await connectAccount(deps, "whatsapp", input)
   await store.putGrant({
     hash,
     kind: "mcpize",
@@ -71,10 +71,11 @@ export async function mcpizeAccess(
   try {
     const caller = [headers.get(SERVER_ID) ?? "", userId]
     const connection = await connectionFor(deps, caller, input.data)
-    return { connection, canSend: headers.get(ALLOW_SEND)?.trim().toLowerCase() === "yes" }
+    const canSend = headers.get(ALLOW_SEND)?.trim().toLowerCase() === "yes"
+    return { links: [{ connection, canSend }] }
   } catch (error) {
     if (error instanceof AppError) return { locked: error.message }
-    if (error instanceof MetaUncertain) return { locked: "Couldn't reach Meta. Try again." }
+    if (error instanceof ChannelUncertain) return { locked: "Couldn't reach Meta. Try again." }
     throw error
   }
 }

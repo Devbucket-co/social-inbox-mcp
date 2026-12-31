@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server"
 import { createApp } from "#app/app"
+import { createChannels } from "#app/channels/registry"
 import { loadConfig } from "#app/config"
 import { localSealer } from "#app/crypto/local-sealer"
 import { kmsSealer } from "#app/crypto/sealer"
@@ -15,12 +16,14 @@ function openStore() {
   return dynamoStore(openTable(config.TABLE_NAME!), config.RETENTION_DAYS)
 }
 
+const meta = createMetaClient(config.META_GRAPH_VERSION)
 const app = createApp({
   store: openStore(),
   sealer: config.KMS_KEY_ID
     ? kmsSealer(config.KMS_KEY_ID)
     : localSealer(config.LOCAL_ENCRYPTION_KEY!),
-  meta: createMetaClient(config.META_GRAPH_VERSION),
+  meta,
+  channels: createChannels(meta, config.PUBLIC_URL),
   publicUrl: config.PUBLIC_URL,
   serviceKey: config.SERVICE_KEY,
   mcpizeSecret: config.MCPIZE_PROXY_SECRET,

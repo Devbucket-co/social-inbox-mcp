@@ -5,10 +5,18 @@ import type { Grant, TokenKind } from "#app/shared/types"
 
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
-const LIFETIME = { client: 365 * DAY, code: 10 * MINUTE, access: 60 * MINUTE, refresh: 90 * DAY }
+const LIFETIME = {
+  client: 365 * DAY,
+  code: 10 * MINUTE,
+  access: 60 * MINUTE,
+  refresh: 90 * DAY,
+  key: 3650 * DAY,
+  setup: 30 * MINUTE,
+  invite: 10 * MINUTE,
+}
 
 type GrantDeps = Pick<Deps, "store" | "now">
-type Access = Pick<Grant, "clientId" | "connectionId" | "canSend">
+type Access = Pick<Grant, "clientId" | "clientName" | "inboxId">
 
 export async function issue(
   { store, now }: GrantDeps,
@@ -26,11 +34,14 @@ const usable = (grant: Grant | undefined, kind: TokenKind, now: number) =>
 export const findClient = async ({ store, now }: GrantDeps, clientId: string) =>
   usable(await store.getGrant(hashOf(clientId)), "client", now())
 
+export const peek = async ({ store, now }: GrantDeps, kind: TokenKind, token: string) =>
+  usable(await store.getGrant(hashOf(token)), kind, now())
+
 export const redeem = async ({ store, now }: GrantDeps, kind: "code" | "refresh", token: string) =>
   usable(await store.takeGrant(hashOf(token)), kind, now())
 
-export async function issueTokens(deps: GrantDeps, { clientId, connectionId, canSend }: Access) {
-  const access = { clientId, connectionId, canSend }
+export async function issueTokens(deps: GrantDeps, { clientId, clientName, inboxId }: Access) {
+  const access = { clientId, clientName, inboxId }
   return {
     access_token: await issue(deps, "access", access),
     refresh_token: await issue(deps, "refresh", access),

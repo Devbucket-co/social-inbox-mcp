@@ -39,8 +39,9 @@ export function adminRoutes(deps: Deps, serviceKey: string) {
       return c.json({ connections: connections.map(item => connectionView(item, deps.publicUrl)) })
     })
     .post("/pods/:podId/connections", async c => {
-      const input = NewConnection.parse(await c.req.json())
-      return c.json(await createConnection(deps, { ...input, podId: c.req.param("podId") }), 201)
+      const { userId, label, ...values } = NewConnection.parse(await c.req.json())
+      const owner = { userId, label, podId: c.req.param("podId") }
+      return c.json(await createConnection(deps, owner, values), 201)
     })
     .delete("/pods/:podId/connections/:id", async c => {
       const connection = await requirePodConnection(deps, c.req.param("podId"), c.req.param("id"))

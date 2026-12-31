@@ -19,7 +19,7 @@ type ChatStore = Pick<
 
 const EMPTY = {
   phone: "",
-  waUserId: "",
+  userId: "",
   username: "",
   name: "",
   lastMessageAt: 0,
@@ -58,7 +58,6 @@ export function d1Chats(table: Table, expiresAt: () => number): ChatStore {
       (await table.get(keys.alias(connectionId, alias)))?.contactId as string | undefined,
 
     async saveIdentity(connectionId, id, identity) {
-      const known = Object.fromEntries(Object.entries(identity).filter(([, value]) => value))
       const { pk, sk } = keys.contact(connectionId, id)
       await table.first(
         `INSERT INTO items (pk, sk, expires_at, body) VALUES (?, ?, ?, ?)
@@ -67,8 +66,8 @@ export function d1Chats(table: Table, expiresAt: () => number): ChatStore {
         pk,
         sk,
         expiresAt(),
-        JSON.stringify({ ...EMPTY, ...known, connectionId, id }),
-        JSON.stringify(known)
+        JSON.stringify({ ...EMPTY, ...identity, connectionId, id }),
+        JSON.stringify(identity)
       )
     },
     async touchContact({ connectionId, contactId, sentAt, direction, text }) {

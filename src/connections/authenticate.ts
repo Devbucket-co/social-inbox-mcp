@@ -1,8 +1,8 @@
+import { openLinks, type Link } from "#app/connections/links"
 import { connectionIdOf, hashOf, matchKey } from "#app/crypto/keys"
 import type { Deps } from "#app/shared/deps"
-import type { Connection } from "#app/shared/types"
 
-export type Access = { connection: Connection; canSend: boolean }
+export type Access = { links: Link[]; inboxId?: string; clientName?: string }
 
 export async function authenticate(
   { store, now }: Pick<Deps, "store" | "now">,
@@ -15,11 +15,12 @@ export async function authenticate(
   if (keyOwner) {
     const connection = await store.getConnection(keyOwner)
     const key = connection && matchKey(token, connection.keys)
-    return key && { connection, canSend: Boolean(key.canSend) }
+    return key && { links: [{ connection, canSend: Boolean(key.canSend) }] }
   }
 
   const grant = await store.getGrant(hashOf(token))
-  if (grant?.kind !== "access" || grant.expiresAt <= now() || !grant.connectionId) return undefined
-  const connection = await store.getConnection(grant.connectionId)
-  return connection && { connection, canSend: Boolean(grant.canSend) }
+  const usable = grant?.kind === "access" || grant?.kind === "key"
+  if (!usable || grant.expiresAt <= now() || !grant.inboxId) return undefined
+  const links = await openLinks({ store }, grant.inboxId)
+  return links.length ? { links, inboxId: grant.inboxId, clientName: grant.clientName } : undefined
 }

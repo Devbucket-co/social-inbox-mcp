@@ -15,16 +15,16 @@ export function identityOf(message: WaMessage, contacts: WaContact[]): Identity 
     ) ?? (contacts.length === 1 ? contacts[0] : undefined)
   return {
     phone: digits(message.from ?? contact?.wa_id),
-    waUserId: userId(message.from_user_id) || userId(contact?.user_id),
+    userId: userId(message.from_user_id) || userId(contact?.user_id),
     username: contact?.profile?.username?.trim().replace(/^@/, "") ?? "",
     name: contact?.profile?.name?.trim() ?? "",
   }
 }
 
-export const hasIdentity = (identity: Identity) => Boolean(identity.phone || identity.waUserId)
+export const hasIdentity = (identity: Identity) => Boolean(identity.phone || identity.userId)
 
 export const displayName = (identity: Identity) =>
   identity.name || (identity.username && `@${identity.username}`) || identity.phone || "Unknown"
 
-export const recipientOf = ({ phone, waUserId }: Pick<Identity, "phone" | "waUserId">) =>
-  phone ? { to: phone } : { recipient: waUserId }
+export const recipientOf = ({ phone, userId }: Pick<Identity, "phone" | "userId">) =>
+  phone ? { to: phone } : { recipient: userId }

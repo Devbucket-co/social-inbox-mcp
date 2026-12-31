@@ -3,6 +3,7 @@ import { auth } from "@modelcontextprotocol/sdk/client/auth.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { memoryProvider, submitForm } from "./support/browser-flow.js"
+import { BOT_TOKEN } from "./support/fake-telegram.js"
 import { harness, inbound, NOW } from "./support/harness.js"
 import { STORES } from "./support/stores.js"
 
@@ -62,6 +63,28 @@ describe.each(STORES)("browser connect on %s", (_, open) => {
     const sent = await call("send_message", { conversation_id: chat.conversation_id, text: "Yes" })
     expect(sent.status).toBe("sent")
     expect(h.state.sent[0]!.text.body).toBe("Yes")
+  })
+
+  it("adds a second app before finishing, but only for the same AI app", async () => {
+    const { provider, saved } = memoryProvider()
+    await auth(provider, { serverUrl: SERVER, fetchFn: fetcher })
+    const { cookie } = await submitForm(h.app, saved.url)
+    const telegram = { channel: "telegram", cookie }
+    await submitForm(h.app, saved.url, { botToken: BOT_TOKEN }, telegram)
+    const page = await h.app.request(saved.url.pathname + saved.url.search, { headers: { cookie } })
+    expect(await page.text()).toContain("Finish with these apps")
+    const { finish } = await submitForm(h.app, saved.url, { app: "done" }, { cookie })
+    const authorizationCode = finish!.searchParams.get("code")!
+    await auth(provider, { serverUrl: SERVER, authorizationCode, fetchFn: fetcher })
+    const { call } = await h.mcp(saved.tokens.access_token)
+    expect((await call("connection_status")).apps).toHaveLength(2)
+
+    const other = memoryProvider()
+    await auth(other.provider, { serverUrl: SERVER, fetchFn: fetcher })
+    const { url } = other.saved
+    const foreign = await h.app.request(url.pathname + url.search, { headers: { cookie } })
+    expect(await foreign.text()).not.toContain("Finish with these apps")
+    expect((await submitForm(h.app, url, { app: "done" }, { cookie })).finish).toBeUndefined()
   })
 
   it("keeps the same chats when the number connects again", async () => {
