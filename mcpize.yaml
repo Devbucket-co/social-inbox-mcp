@@ -1,0 +1,35 @@
+version: 1
+name: whatsapp-mcp
+description: Let your AI read WhatsApp Business chats, draft replies and, if you allow it, send them.
+runtime: container
+build:
+  dockerfile: Dockerfile
+startCommand:
+  type: http
+credentials_mode: per_user
+credentials:
+  - name: WHATSAPP_PHONE_NUMBER_ID
+    required: true
+    description: Phone number ID, from WhatsApp > API Setup in your Meta app
+    mapping:
+      header: X-MCP-WhatsApp-Phone-Number-ID
+  - name: WHATSAPP_ACCOUNT_ID
+    required: true
+    description: WhatsApp Business Account ID, from the same page
+    mapping:
+      header: X-MCP-WhatsApp-Account-ID
+  - name: WHATSAPP_ACCESS_TOKEN
+    required: true
+    description: Permanent system user token with both WhatsApp permissions
+    mapping:
+      header: X-MCP-WhatsApp-Access-Token
+  - name: WHATSAPP_APP_SECRET
+    required: true
+    description: App secret, from App settings > Basic
+    mapping:
+      header: X-MCP-WhatsApp-App-Secret
+  - name: WHATSAPP_ALLOW_SEND
+    required: false
+    description: Type yes to let the AI send messages. Leave empty for drafts only
+    mapping:
+      header: X-MCP-WhatsApp-Allow-Send

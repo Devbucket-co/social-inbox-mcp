@@ -6,9 +6,11 @@ export type ApiKey = {
   canSend?: boolean
 }
 
+export type TokenKind = "client" | "code" | "access" | "refresh"
+
 export type Grant = {
   hash: string
-  kind: "client" | "code" | "access" | "refresh"
+  kind: TokenKind | "mcpize"
   expiresAt: number
   clientId?: string
   clientName?: string

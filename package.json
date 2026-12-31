@@ -12,11 +12,13 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "demo": "tsx --conditions=development scripts/demo.ts"
+    "demo": "tsx --conditions=development scripts/demo.ts",
+    "deploy": "wrangler deploy"
   },
   "imports": {
     "#app/*": {
       "types": "./src/*.ts",
+      "workerd": "./src/*.ts",
       "development": "./src/*.ts",
       "default": "./dist/*.js"
     }
@@ -36,6 +38,7 @@
     "prettier": "^3.10.3",
     "tsx": "^4.23.18",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

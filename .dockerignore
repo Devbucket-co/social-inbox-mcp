@@ -3,3 +3,9 @@ dist
 .git
 .env
 test
+infra
+mcpize.yaml
+migrations
+wrangler.jsonc
+.dev.vars
+.wrangler

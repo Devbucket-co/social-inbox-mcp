@@ -21,7 +21,7 @@ export interface Store {
   addKey(id: string, key: ApiKey): Promise<void>
   updateCredentials(id: string, credentials: Credentials): Promise<void>
   getNumberOwner(phoneNumberId: string): Promise<string | undefined>
-  setNumberOwner(phoneNumberId: string, connectionId: string): Promise<void>
+  claimNumber(phoneNumberId: string, connectionId: string, previous?: string): Promise<string>
   putGrant(grant: Grant): Promise<void>
   getGrant(hash: string): Promise<Grant | undefined>
   takeGrant(hash: string): Promise<Grant | undefined>

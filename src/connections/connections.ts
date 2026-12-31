@@ -101,8 +101,13 @@ export async function connectNumber(
   const existing = owner ? await deps.store.getConnection(owner) : undefined
   const details = { ...input, podId: SELF_SERVE, userId: SELF_SERVE, label: "WhatsApp" }
   const connection = await saveConnection(deps, details, existing)
-  await deps.store.setNumberOwner(input.phoneNumberId, connection.id)
-  return connection
+  if (existing) return connection
+  const winner = await deps.store.claimNumber(input.phoneNumberId, connection.id, owner)
+  if (winner === connection.id) return connection
+  await deps.store.deleteConnection(connection.id)
+  const kept = await deps.store.getConnection(winner)
+  if (!kept) throw new AppError(409, "try_again", "This number is being connected. Try again.")
+  return kept
 }
 
 export async function issueKey(

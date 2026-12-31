@@ -4,7 +4,8 @@ import { dynamoContacts } from "#app/store/dynamo-contacts"
 import { dynamoDrafts } from "#app/store/dynamo-drafts"
 import { dynamoMessages } from "#app/store/dynamo-messages"
 import { dynamoGrants } from "#app/store/dynamo-grants"
-import { keys, setExpression, type Table } from "#app/store/dynamo-table"
+import { setExpression, type Table } from "#app/store/dynamo-table"
+import { keys } from "#app/store/keys"
 import type { Store } from "#app/store/store"
 
 export function dynamoStore(table: Table, retentionDays: number): Store {

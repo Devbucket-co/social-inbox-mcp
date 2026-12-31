@@ -1,7 +1,8 @@
 import { BatchGetCommand } from "@aws-sdk/lib-dynamodb"
 import { statusesBefore } from "#app/meta/status"
 import type { DeliveryStatus, Message } from "#app/shared/types"
-import { keys, type Item, type Table } from "#app/store/dynamo-table"
+import type { Item, Table } from "#app/store/dynamo-table"
+import { keys } from "#app/store/keys"
 import { messageSort, type Store } from "#app/store/store"
 
 type MessageStore = Pick<Store, "putMessage" | "listMessages" | "advanceStatus">

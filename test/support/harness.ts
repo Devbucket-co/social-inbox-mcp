@@ -1,12 +1,14 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 import { createApp } from "#app/app"
-import { localSealer } from "#app/crypto/sealer"
+import { localSealer } from "#app/crypto/local-sealer"
 import { createMetaClient } from "#app/meta/client"
 import { hmac } from "#app/meta/signature"
+import type { Deps } from "#app/shared/deps"
 import type { Store } from "#app/store/store"
 
 export const SERVICE_KEY = "s".repeat(40)
+export const MCPIZE_SECRET = "m".repeat(40)
 export const APP_SECRET = "app-secret-0123456789"
 export const NOW = Date.UTC(2026, 11, 31, 12)
 const PHONE_ID = "1234567890"
@@ -21,11 +23,16 @@ export const FORM = {
   appSecret: APP_SECRET,
 }
 
-export function harness(store: Store, publicUrl = "https://wa.test") {
+export function harness(
+  store: Store,
+  publicUrl = "https://wa.test",
+  overrides: Partial<Deps> = {}
+) {
   const state = {
     now: NOW,
     sent: [] as Json[],
     registered: [] as Json[],
+    checks: 0,
     rejectCheck: false,
     send: undefined as Send | undefined,
     templates: [] as Json[],
@@ -36,6 +43,7 @@ export function harness(store: Store, publicUrl = "https://wa.test") {
       state.registered.push(JSON.parse(String(init?.body)))
       return Response.json({ success: true })
     }
+    if (pathname.endsWith("/phone_numbers")) state.checks++
     if (pathname.endsWith("/phone_numbers") && state.rejectCheck)
       return Response.json({ error: { message: "Invalid token", code: 190 } }, { status: 401 })
     if (pathname.endsWith("/phone_numbers"))
@@ -53,7 +61,9 @@ export function harness(store: Store, publicUrl = "https://wa.test") {
     meta: createMetaClient("v27.0", fakeMeta),
     publicUrl,
     serviceKey: SERVICE_KEY,
+    mcpizeSecret: MCPIZE_SECRET,
     now: () => state.now,
+    ...overrides,
   })
 
   const admin = async (path: string, method = "GET", body?: unknown, key = SERVICE_KEY) => {
@@ -99,11 +109,11 @@ export function harness(store: Store, publicUrl = "https://wa.test") {
     })
   }
 
-  const mcp = async (apiKey: string) => {
+  const mcp = async (apiKey: string, headers: Record<string, string> = {}) => {
     const client = new Client({ name: "test", version: "1" })
     await client.connect(
       new StreamableHTTPClientTransport(new URL("https://wa.test/mcp"), {
-        requestInit: { headers: { authorization: `Bearer ${apiKey}` } },
+        requestInit: { headers: { authorization: `Bearer ${apiKey}`, ...headers } },
         fetch: async (url, init) => app.request(String(url), init),
       })
     )

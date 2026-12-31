@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "whatsapp-mcp",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "triggers": { "crons": ["17 3 * * *"] },
+  "vars": {
+    "PUBLIC_URL": "https://whatsapp-mcp.anikrouthwebdev.workers.dev",
+    "META_GRAPH_VERSION": "v27.0",
+    "RETENTION_DAYS": "180",
+  },
+  "ratelimits": [
+    { "name": "FORM_LIMIT", "namespace_id": "7101", "simple": { "limit": 10, "period": 60 } },
+    { "name": "OAUTH_LIMIT", "namespace_id": "7102", "simple": { "limit": 120, "period": 60 } },
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "whatsapp-mcp",
+      "database_id": "21510d1c-34ca-4b21-bcf9-640fc293479a",
+      "migrations_dir": "migrations",
+    },
+  ],
+}

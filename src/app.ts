@@ -14,8 +14,10 @@ export function createApp(deps: Deps) {
   app.get("/health", c => c.json({ ok: true }))
   app.route("/webhooks", webhookRoutes(deps))
   app.route("/mcp", mcpRoutes(deps))
-  app.route("/", oauthRoutes(deps))
-  app.route("/", webRoutes(deps))
+  if (!deps.mcpizeOnly) {
+    app.route("/", oauthRoutes(deps))
+    app.route("/", webRoutes(deps))
+  }
   if (deps.serviceKey) app.route("/admin", adminRoutes(deps, deps.serviceKey))
 
   app.onError((error, c) => {

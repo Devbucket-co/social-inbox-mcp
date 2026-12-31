@@ -1,5 +1,6 @@
 import type { Contact } from "#app/shared/types"
-import { keys, setExpression, type Table } from "#app/store/dynamo-table"
+import { setExpression, type Table } from "#app/store/dynamo-table"
+import { keys } from "#app/store/keys"
 import { preview, type Store } from "#app/store/store"
 
 type ContactStore = Pick<

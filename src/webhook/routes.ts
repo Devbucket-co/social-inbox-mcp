@@ -15,7 +15,7 @@ function parseJson(body: Uint8Array): unknown {
   }
 }
 
-export function webhookRoutes(deps: Deps) {
+export function webhookRoutes(deps: Pick<Deps, "store" | "sealer" | "now">) {
   return new Hono()
     .get("/:id", async c => {
       const connection = await deps.store.getConnection(c.req.param("id"))

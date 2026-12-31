@@ -3,7 +3,7 @@ import type { Store } from "#app/store/store"
 
 type GrantStore = Pick<
   Store,
-  "getNumberOwner" | "setNumberOwner" | "putGrant" | "getGrant" | "takeGrant"
+  "getNumberOwner" | "claimNumber" | "putGrant" | "getGrant" | "takeGrant"
 >
 
 export function memoryGrants(): GrantStore {
@@ -11,8 +11,11 @@ export function memoryGrants(): GrantStore {
   const grants = new Map<string, Grant>()
   return {
     getNumberOwner: async phoneNumberId => numbers.get(phoneNumberId),
-    async setNumberOwner(phoneNumberId, connectionId) {
+    async claimNumber(phoneNumberId, connectionId, previous) {
+      const owner = numbers.get(phoneNumberId)
+      if (owner && owner !== previous) return owner
       numbers.set(phoneNumberId, connectionId)
+      return connectionId
     },
     async putGrant(grant) {
       grants.set(grant.hash, { ...grant })

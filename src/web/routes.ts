@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono"
 import { secureHeaders } from "hono/secure-headers"
 import { z } from "zod"
 import { connectionView, connectNumber, issueKey } from "#app/connections/connections"
+import { CredentialsInput } from "#app/connections/input"
 import { MetaUncertain } from "#app/meta/client"
 import { issue } from "#app/oauth/grants"
 import { redirectWith } from "#app/oauth/redirects"
@@ -10,18 +11,7 @@ import { AppError } from "#app/shared/errors"
 import { readRequest, type AuthRequest } from "#app/web/auth-request"
 import { donePage, formPage, problemPage } from "#app/web/pages"
 
-const metaId = (name: string) =>
-  z
-    .string()
-    .trim()
-    .regex(/^\d{5,25}$/, `Check the ${name}.`)
-const secret = (name: string) => z.string().trim().min(16, `Check the ${name}.`).max(2048)
-
-const Input = z.object({
-  phoneNumberId: metaId("phone number ID"),
-  wabaId: metaId("account ID"),
-  accessToken: secret("access token"),
-  appSecret: secret("app secret"),
+const Input = CredentialsInput.extend({
   pin: z
     .string()
     .trim()

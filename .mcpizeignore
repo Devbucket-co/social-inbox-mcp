@@ -1,0 +1,9 @@
+infra
+test
+scripts
+migrations
+wrangler.jsonc
+.dev.vars
+.wrangler
+.claude
+.omc

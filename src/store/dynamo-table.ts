@@ -8,28 +8,11 @@ import {
   type QueryCommandInput,
   type UpdateCommandInput,
 } from "@aws-sdk/lib-dynamodb"
+import type { Key } from "#app/store/keys"
 
-export type Key = { pk: string; sk: string }
 export type Item = Record<string, unknown>
 export type Table = ReturnType<typeof openTable>
 type Update = Omit<UpdateCommandInput, "TableName" | "Key">
-
-export const keys = {
-  connection: (id: string): Key => ({ pk: `CONN#${id}`, sk: "META" }),
-  alias: (id: string, alias: string): Key => ({ pk: `CONN#${id}`, sk: `ALIAS#${alias}` }),
-  contact: (id: string, contactId: string): Key => ({
-    pk: `CONN#${id}`,
-    sk: `CONTACT#${contactId}`,
-  }),
-  draft: (id: string, draftId: string): Key => ({ pk: `CONN#${id}`, sk: `DRAFT#${draftId}` }),
-  number: (phoneNumberId: string): Key => ({ pk: `NUMBER#${phoneNumberId}`, sk: "NUMBER" }),
-  grant: (hash: string): Key => ({ pk: `GRANT#${hash}`, sk: "GRANT" }),
-  chat: (id: string, contactId: string) => `CHAT#${id}#${contactId}`,
-  status: (id: string, messageId: string): Key => ({
-    pk: `STATUS#${id}#${messageId}`,
-    sk: "STATUS",
-  }),
-}
 
 export function openTable(name: string, client: DynamoDBClient = new DynamoDBClient({})) {
   const db = DynamoDBDocumentClient.from(client, {

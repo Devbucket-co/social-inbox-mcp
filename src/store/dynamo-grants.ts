@@ -1,11 +1,12 @@
 import { DeleteCommand } from "@aws-sdk/lib-dynamodb"
 import type { Grant } from "#app/shared/types"
-import { keys, type Table } from "#app/store/dynamo-table"
+import type { Table } from "#app/store/dynamo-table"
+import { keys } from "#app/store/keys"
 import type { Store } from "#app/store/store"
 
 type GrantStore = Pick<
   Store,
-  "getNumberOwner" | "setNumberOwner" | "putGrant" | "getGrant" | "takeGrant"
+  "getNumberOwner" | "claimNumber" | "putGrant" | "getGrant" | "takeGrant"
 >
 
 const toGrant = (item: Record<string, unknown> | undefined) =>
@@ -15,8 +16,14 @@ export function dynamoGrants(table: Table): GrantStore {
   return {
     getNumberOwner: async phoneNumberId =>
       (await table.get(keys.number(phoneNumberId)))?.connectionId as string | undefined,
-    async setNumberOwner(phoneNumberId, connectionId) {
-      await table.put({ ...keys.number(phoneNumberId), connectionId })
+    async claimNumber(phoneNumberId, connectionId, previous) {
+      const claimed = await table.update(keys.number(phoneNumberId), {
+        UpdateExpression: "SET connectionId = :id",
+        ConditionExpression: "attribute_not_exists(connectionId) OR connectionId = :previous",
+        ExpressionAttributeValues: { ":id": connectionId, ":previous": previous ?? "" },
+      })
+      if (claimed) return connectionId
+      return (await table.get(keys.number(phoneNumberId)))?.connectionId as string
     },
     async putGrant(grant) {
       const expiresAt = Math.floor(grant.expiresAt / 1000)

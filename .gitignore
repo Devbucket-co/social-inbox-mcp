@@ -2,3 +2,7 @@ node_modules
 dist
 .env
 .DS_Store
+infra
+.dev.vars
+.wrangler
+.mcpize

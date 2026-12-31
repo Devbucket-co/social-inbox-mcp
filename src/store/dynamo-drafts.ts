@@ -1,5 +1,6 @@
 import type { Draft } from "#app/shared/types"
-import { keys, setExpression, type Table } from "#app/store/dynamo-table"
+import { setExpression, type Table } from "#app/store/dynamo-table"
+import { keys } from "#app/store/keys"
 import { isOpen, type Store } from "#app/store/store"
 
 type DraftStore = Pick<

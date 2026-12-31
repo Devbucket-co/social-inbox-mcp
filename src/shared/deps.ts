@@ -8,5 +8,7 @@ export type Deps = {
   meta: MetaClient
   publicUrl: string
   serviceKey?: string
+  mcpizeSecret?: string
+  mcpizeOnly?: boolean
   now: () => number
 }

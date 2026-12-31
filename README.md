@@ -34,6 +34,23 @@ everything on restart. Production requires `STORE=dynamo`, `TABLE_NAME` and `KMS
 | `/connect`                                            | People                                    | Their Meta credentials                          |
 | `/admin/*`                                            | Optional, off unless `SERVICE_KEY` is set | `x-service-key`                                 |
 
+## How it is hosted
+
+One Cloudflare Worker (`src/worker.ts`) serves the tools and the connect page, takes Meta's webhooks and keeps chats and
+encrypted credentials in Cloudflare D1. The MCPize listing is a Free one: AI apps connect straight to the worker.
+
+If the listing moves to MCPize's gateway, set `MCPIZE_PROXY_SECRET` to its Firewall Protection secret. Calls carrying
+the right secret may bring the caller's Meta values as headers (`src/mcpize/headers.ts`).
+
+Connection attempts are limited per address, see `ratelimits` in `wrangler.jsonc`.
+
+## Deploy
+
+1. `npx wrangler d1 migrations apply whatsapp-mcp --remote`
+2. `npm run deploy`
+3. Once: `npx wrangler secret put` for `LOCAL_ENCRYPTION_KEY` (`openssl rand -hex 32`; losing it means every user must
+   reconnect).
+
 ## Rules this service keeps
 
 - `send_message` exists only when the owner ticked "Let the AI send messages". The AI app is expected to ask first, but
